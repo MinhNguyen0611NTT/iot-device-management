@@ -1,4 +1,44 @@
 from datetime import datetime
+import uuid
+import platform
+
+
+def generate_handshake_payload(auth_token: str = None) -> dict:
+    """
+    Generate a dynamic handshake payload with system metadata.
+    
+    This function creates a handshake message that establishes an initial 
+    communication contract between client and server upon WebSocket connection.
+    
+    Args:
+        auth_token (str, optional): Optional authentication token. Defaults to None.
+        
+    Returns:
+        dict: A handshake payload containing:
+            - action: "handshake" (message type)
+            - protocol_version: "1.0" (protocol version)
+            - client_capabilities: List of supported client features
+            - session_id: Unique session identifier
+            - timestamp: ISO format timestamp
+            - auth_token: Authentication token if provided
+    """
+    payload = {
+        "action": "handshake",
+        "protocol_version": "1.0",
+        "client_capabilities": [
+            "websocket",
+            "json_messaging",
+            "ping_pong",
+            "auto_reconnect",
+        ],
+        "session_id": str(uuid.uuid4()),
+        "timestamp": datetime.now().isoformat() + "Z",
+    }
+    
+    if auth_token:
+        payload["auth_token"] = auth_token
+    
+    return payload
 
 
 DEFAULT_COMMANDS = [
@@ -44,6 +84,10 @@ DEFAULT_COMMANDS = [
             },
             "timeout": 10,
         },
+    },
+    {
+        "name": "Handshake",
+        "payload": generate_handshake_payload(),
     },
 ]
 
