@@ -1,6 +1,7 @@
 import json
 import threading
 from typing import Callable, Optional
+from utilities import generate_handshake_payload
 
 from websocket import WebSocketApp
 
@@ -74,9 +75,41 @@ class WebSocketManager:
         if self.on_status_change:
             self.on_status_change(value)
 
+    def send_handshake(self) -> None:
+        """
+        Send a handshake message to establish communication contract with server.
+        
+        This method generates a handshake payload with protocol version, client capabilities,
+        and session information. It is typically called automatically upon WebSocket connection.
+        The message is only sent if the connection is still active.
+        """
+        if not self.connected or self.ws_app is None:
+            self.logger.log("Cannot send handshake: connection not active.")
+            return
+
+        try:
+            payload = generate_handshake_payload()
+            raw_payload = json.dumps(payload)
+            self.ws_app.send(raw_payload)
+            self.logger.log(f"Sent handshake message: {raw_payload}")
+        except Exception as exc:
+            self.logger.log(f"Handshake send error: {exc}")
+
     def _on_open(self, _ws) -> None:
         self._set_connected(True)
         self.logger.log("WebSocket connected.")
+        
+        # Automatically send handshake message within 100ms of connection
+        def send_hs() -> None:
+            try:
+                import time
+                time.sleep(0.05)  # Small delay to ensure connection is stable
+                self.send_handshake()
+            except Exception as exc:
+                self.logger.log(f"Handshake init error: {exc}")
+        
+        handshake_thread = threading.Thread(target=send_hs, daemon=True)
+        handshake_thread.start()
 
     def _on_message(self, _ws, message: str) -> None:
         if self.on_message:
